@@ -5,6 +5,7 @@ This app allows users to manage learning courses using CRUD operations.
 Course data is stored in a JSON file called courses.json.
 
 Endpoints:
+GET    /dashboard            - Open the frontend dashboard
 POST   /api/courses          - Add a new course
 GET    /api/courses          - Get all courses
 GET    /api/courses/stats    - Get course statistics
@@ -17,7 +18,7 @@ import json
 import os
 from datetime import datetime
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 
 
@@ -104,10 +105,6 @@ def get_next_id(courses):
 def find_course(courses, course_id):
     """
     Find a course by its ID.
-
-    Returns:
-        The course dictionary if found.
-        None if not found.
     """
     for course in courses:
         if course["id"] == course_id:
@@ -119,17 +116,11 @@ def find_course(courses, course_id):
 def validate_required_fields(data):
     """
     Check whether all required fields are provided.
-
-    Required fields:
-    - name
-    - description
-    - target_date
-    - status
     """
     required_fields = ["name", "description", "target_date", "status"]
 
     for field in required_fields:
-        if field not in data or data[field] == "":
+        if field not in data or str(data[field]).strip() == "":
             return f"Missing required field: {field}"
 
     return None
@@ -168,6 +159,7 @@ def home():
     """
     return jsonify({
         "message": "Welcome to CodeCraftHub API",
+        "dashboard": "http://localhost:5000/dashboard",
         "endpoints": {
             "create": "POST /api/courses",
             "read_all": "GET /api/courses",
@@ -177,6 +169,17 @@ def home():
             "delete": "DELETE /api/courses/<id>"
         }
     }), 200
+
+
+@app.route("/dashboard")
+def dashboard():
+    """
+    Serve the frontend dashboard.
+
+    Put your index.html file in the same folder as app.py.
+    Then open: http://localhost:5000/dashboard
+    """
+    return send_from_directory(".", "index.html")
 
 
 @app.route("/api/courses", methods=["POST"])
@@ -231,8 +234,8 @@ def add_course():
 
     new_course = {
         "id": get_next_id(courses),
-        "name": data["name"],
-        "description": data["description"],
+        "name": data["name"].strip(),
+        "description": data["description"].strip(),
         "target_date": data["target_date"],
         "status": data["status"],
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -277,10 +280,6 @@ def get_all_courses():
 def get_course_stats():
     """
     Get statistics about all courses.
-
-    Returns:
-    - Total number of courses
-    - Number of courses by status
     """
     courses = load_courses()
 
@@ -340,12 +339,6 @@ def get_course(course_id):
 def update_course(course_id):
     """
     Update an existing course by ID.
-
-    You can update:
-    - name
-    - description
-    - target_date
-    - status
     """
     data = request.get_json()
 
@@ -388,10 +381,20 @@ def update_course(course_id):
             }), 400
 
     if "name" in data:
-        course["name"] = data["name"]
+        if str(data["name"]).strip() == "":
+            return jsonify({
+                "success": False,
+                "error": "Course name cannot be empty"
+            }), 400
+        course["name"] = data["name"].strip()
 
     if "description" in data:
-        course["description"] = data["description"]
+        if str(data["description"]).strip() == "":
+            return jsonify({
+                "success": False,
+                "error": "Description cannot be empty"
+            }), 400
+        course["description"] = data["description"].strip()
 
     if "target_date" in data:
         course["target_date"] = data["target_date"]
@@ -454,6 +457,7 @@ if __name__ == "__main__":
     print("CodeCraftHub API is starting...")
     print(f"Data file: {os.path.abspath(DATA_FILE)}")
     print("API URL: http://localhost:5000")
+    print("Dashboard: http://localhost:5000/dashboard")
     print("Stats endpoint: http://localhost:5000/api/courses/stats")
 
     app.run(debug=True, host="0.0.0.0", port=5000)
